@@ -1,2 +1,3 @@
 .venv/
 sent_*.csv
+simulators/logs/
