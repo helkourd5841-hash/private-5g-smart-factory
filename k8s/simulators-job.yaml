@@ -1,0 +1,24 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: sim-load
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: simulators
+          image: smart-factory-sim:0.2.1
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: MQTT_HOST
+              value: "mosquitto"
+            - name: MQTT_PORT
+              value: "1883"
+            - name: NB_IOT
+              value: "3"
+            - name: NB_AGV
+              value: "1"
+            - name: COUNT
+              value: "10"
