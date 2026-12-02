@@ -21,6 +21,10 @@ Mini-usine intelligente : capteurs IoT et AGV simulés, MQTT, plateforme Edge K3
 - `traffic-manager/` : Traffic Manager (Membre B)
 - `docs/` : documentation, `contrat-messages.md` (format des messages)
 
+## Prérequis
+- Ubuntu avec accès `sudo`
+- `sudo apt install -y curl git docker.io python3-venv python3-pip mosquitto-clients`
+
 ## Installation (VM de référence)
 1. Installer K3s :
    `curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION="v1.31.4+k3s1" sh -`
