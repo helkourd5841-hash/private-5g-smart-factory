@@ -7,6 +7,7 @@ data:
     listener 1883
     allow_anonymous true
     persistence false
+
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -27,14 +28,22 @@ spec:
           image: eclipse-mosquitto:2.0.20
           ports:
             - containerPort: 1883
+              name: mqtt
           volumeMounts:
             - name: config
               mountPath: /mosquitto/config/mosquitto.conf
               subPath: mosquitto.conf
+              readOnly: true
+          command:
+            - mosquitto
+          args:
+            - -c
+            - /mosquitto/config/mosquitto.conf
       volumes:
         - name: config
           configMap:
             name: mosquitto-config
+
 ---
 apiVersion: v1
 kind: Service
@@ -45,6 +54,7 @@ spec:
   selector:
     app: mosquitto
   ports:
-    - port: 1883
+    - name: mqtt
+      port: 1883
       targetPort: 1883
       nodePort: 31883
