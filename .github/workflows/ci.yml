@@ -6,6 +6,9 @@ on:
 jobs:
   verifier-et-construire:
     runs-on: ubuntu-latest
+      permissions:
+        contents: read
+        packages: write
     steps:
       - uses: actions/checkout@v4
 
@@ -21,3 +24,12 @@ jobs:
 
       - name: Construire l'image Docker
         run: docker build -t simulators:${{ github.sha }} simulators/
+
+      - name: Se connecter a GHCR
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+
+      - name: Publier l'image
+        run: |
+          IMAGE=ghcr.io/${{ github.repository_owner }}/simulators:sha-${GITHUB_SHA::7}
+          docker tag simulators:${{ github.sha }} $IMAGE
+          docker push $IMAGE
