@@ -52,3 +52,6 @@ Mini-usine intelligente : capteurs IoT et AGV simulés, MQTT, plateforme Edge K3
 
 ## Traffic Manager
 À compléter par le Membre B.
+
+## Pipeline CI/CD
+Voir `docs/pipeline.md`. Apres chaque push, faites `git pull` (le pipeline ajoute un commit).
