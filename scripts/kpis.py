@@ -26,7 +26,7 @@ for device in sent:
     groups["agv" if device.startswith("agv") else "iot"].append(device)
 
 header = ["type", "devices", "sent", "received", "loss_pct",
-          "lat_mean_ms", "lat_p95_ms", "jitter_ms"]
+          "lat_mean_ms", "lat_median_ms", "lat_p95_ms", "lat_max_ms", "jitter_ms"]
 results = []
 for kind, devices in groups.items():
     if not devices:
@@ -45,8 +45,12 @@ for kind, devices in groups.items():
     p95 = lat_sorted[int(0.95 * (len(lat_sorted) - 1))] if lat_sorted else 0
     mean = statistics.mean(lat) if lat else 0
     jitter = statistics.mean(jit) if jit else 0
+    median = statistics.median(lat) if lat else 0
+    maxi = max(lat) if lat else 0
+    median = statistics.median(lat) if lat else 0
+    maxi = max(lat) if lat else 0
     results.append([kind, len(devices), n_sent, n_recv, round(loss, 2),
-                    round(mean, 2), round(p95, 2), round(jitter, 2)])
+                    round(mean, 2), round(median, 2), round(p95, 2), round(maxi, 2), round(jitter, 2)])
 
 os.makedirs(os.path.dirname(OUT_FILE) or ".", exist_ok=True)
 with open(OUT_FILE, "w", newline="") as f:
