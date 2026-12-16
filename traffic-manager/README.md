@@ -153,7 +153,7 @@ Install the Traffic Manager dependencies:
 python -m pip install -r traffic-manager/requirements.txt
 ```
 
-The main dependency is:
+The main dependencies are:
 
 - Python 3
 - Paho MQTT
@@ -263,16 +263,20 @@ This gives a total of **18 experimental runs**.
 
 ### 9.2 Results
 
-The following values represent the average of the three repetitions for each configuration.
+The following values represent the average of three independent repetitions for each configuration.
 
-| Scenario | Scheduling mode | Mean latency (ms) | Average P95 (ms) |
-|---|---|---:|---:|
-| T1 | FIFO | 47.09 | 84.47 |
-| T1 | Priority | 41.22 | 75.69 |
-| T2 | FIFO | 66.00 | 118.65 |
-| T2 | Priority | 51.14 | 116.45 |
-| T3 | FIFO | 23,166.27 | 46,279.82 |
-| T3 | Priority | 16,910.83 | 32,699.40 |
+P95 is calculated for each run and then averaged across the three repetitions.
+
+| Scenario | Scheduling mode | Mean latency (ms) | Average P95 (ms) | Jitter (ms) |
+|---|---|---:|---:|---:|
+| T1 | FIFO | 47.09 | 84.47 | 15.97 |
+| T1 | Priority | 41.22 | 75.69 | 13.21 |
+| T2 | FIFO | 66.00 | 118.65 | 20.67 |
+| T2 | Priority | 51.14 | 116.45 | 10.13 |
+| T3 | FIFO | 23,166.27 | 46,279.82 | 487.10 |
+| T3 | Priority | 16,910.83 | 32,699.40 | 285.29 |
+
+**Jitter definition:** Jitter represents the mean absolute difference between consecutive message latencies for each device, with messages ordered by sequence number. Lower jitter indicates more stable latency.
 
 ### 9.3 Mean Latency Improvement
 
@@ -290,11 +294,36 @@ The relative reduction in mean latency is calculated as:
 | T2 | 22.5% |
 | T3 | 27.0% |
 
-### 9.4 Results Interpretation
+### 9.4 KPI Visualization
+
+Two analysis scripts are available in the `scripts/` directory:
+
+- `scripts/kpis.py`: calculates mean latency, P95 latency and jitter for each scenario and scheduling mode.
+- `scripts/plot_kpis.py`: generates a graphical comparison of FIFO and Priority scheduling.
+
+Run the analysis from the project root:
+
+```bash
+python scripts/kpis.py
+python scripts/plot_kpis.py
+```
+
+Generated files:
+
+| File | Description |
+|---|---|
+| `results/traffic_manager_kpis.csv` | Calculated KPI summary. |
+| `results/traffic_manager_kpis.png` | Comparison graph of mean and P95 latency. |
+
+The graph compares the two scheduling modes across T1, T2 and T3.
+
+### 9.5 Results Interpretation
 
 The experiments show that Priority scheduling provides a lower average latency than FIFO across the three tested workloads.
 
 The improvement becomes more significant as the workload increases.
+
+Priority scheduling also reduces the measured jitter in all three scenarios, indicating more stable latency in these experiments.
 
 However, T3 reveals an important processing-capacity limitation.
 
@@ -335,7 +364,7 @@ Additional MQTT integration checks covered:
 - Sequence tracking.
 - CSV result generation.
 
-All 18 experimental CSV files passed the integrity checks for expected message counts, device counts, 100 messages per device and zero duplicate `(device, sequence)` pairs.
+The selected 18 experimental CSV files passed the integrity checks for expected message counts, device counts, 100 messages per device and zero duplicate `(device, sequence)` pairs.
 
 ## 11. Limitations and Future Improvements
 
@@ -361,6 +390,6 @@ The Traffic Manager implements application-level traffic differentiation for IoT
 
 Through MQTT message classification, payload validation, sequence tracking and configurable queue scheduling, the component provides a practical framework for evaluating FIFO and priority-based traffic management.
 
-The experimental results demonstrate lower average latency with Priority scheduling across all three workload scenarios. They also highlight the importance of processing capacity when handling high-volume industrial telemetry.
+The experimental results demonstrate lower average latency and lower jitter with Priority scheduling across all three workload scenarios. They also highlight the importance of processing capacity when handling high-volume industrial telemetry.
 
 The implementation therefore provides a foundation for further investigation into intelligent traffic management and QoS-oriented communication in Private 5G Smart Factory environments.

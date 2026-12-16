@@ -1,63 +1,111 @@
 import csv
-import glob
 import os
 import statistics
-from collections import defaultdict
 
-RECV_FILE = os.getenv("RECV_FILE", "results/received.csv")
-LOG_DIR = os.getenv("LOG_DIR", "simulators/logs")
-OUT_FILE = os.getenv("OUT_FILE", "results/kpis.csv")
+FILES = {
+    ("T1", "FIFO"): [
+        "T1_FIFO_R1_final.csv", "T1_FIFO_R2.csv", "T1_FIFO_R3.csv"
+    ],
+    ("T1", "PRIORITY"): [
+        "T1_PRIORITY_R1.csv", "T1_PRIORITY_R2.csv", "T1_PRIORITY_R3.csv"
+    ],
+    ("T2", "FIFO"): [
+        "T2_FIFO_R1.csv", "T2_FIFO_R2.csv", "T2_FIFO_R3_final.csv"
+    ],
+    ("T2", "PRIORITY"): [
+        "T2_PRIORITY_R1_final.csv", "T2_PRIORITY_R2_final.csv",
+        "T2_PRIORITY_R3_final.csv"
+    ],
+    ("T3", "FIFO"): [
+        "T3_FIFO_R1.csv", "T3_FIFO_R2_retry.csv", "T3_FIFO_R3_retry.csv"
+    ],
+    ("T3", "PRIORITY"): [
+        "T3_PRIORITY_R1_retry.csv", "T3_PRIORITY_R2_retry.csv",
+        "T3_PRIORITY_R3_final.csv"
+    ],
+}
 
-recv = defaultdict(dict)  # appareil -> {seq: latence en ms}
-with open(RECV_FILE) as f:
-    for row in csv.DictReader(f):
-        recv[row["device"]][int(row["seq"])] = float(row["latency_ms"])
+BASE = "results/experiments"
+OUTPUT = "results/traffic_manager_kpis.csv"
 
-sent = {}  # appareil -> nombre de messages envoyés
-for path in glob.glob(os.path.join(LOG_DIR, "sent_*.csv")):
-    with open(path) as f:
-        rows = list(csv.DictReader(f))
-    if rows:
-        device = rows[0].get("device_id") or rows[0].get("agv_id")
-        sent[device] = len(rows)
 
-groups = {"iot": [], "agv": []}
-for device in sent:
-    groups["agv" if device.startswith("agv") else "iot"].append(device)
+def percentile95(values):
+    values = sorted(values)
+    if not values:
+        return 0
+    return values[int(0.95 * (len(values) - 1))]
 
-header = ["type", "devices", "sent", "received", "loss_pct",
-          "lat_mean_ms", "lat_median_ms", "lat_p95_ms", "lat_max_ms", "jitter_ms"]
+
 results = []
-for kind, devices in groups.items():
-    if not devices:
-        continue
-    lat, jit = [], []
-    n_sent = n_recv = 0
-    for d in devices:
-        n_sent += sent[d]
-        seqs = sorted(recv.get(d, {}))
-        n_recv += len(seqs)
-        values = [recv[d][s] for s in seqs]
-        lat += values
-        jit += [abs(values[i] - values[i - 1]) for i in range(1, len(values))]
-    loss = max(0.0, (n_sent - n_recv) / n_sent * 100)
-    lat_sorted = sorted(lat)
-    p95 = lat_sorted[int(0.95 * (len(lat_sorted) - 1))] if lat_sorted else 0
-    mean = statistics.mean(lat) if lat else 0
-    jitter = statistics.mean(jit) if jit else 0
-    median = statistics.median(lat) if lat else 0
-    maxi = max(lat) if lat else 0
-    median = statistics.median(lat) if lat else 0
-    maxi = max(lat) if lat else 0
-    results.append([kind, len(devices), n_sent, n_recv, round(loss, 2),
-                    round(mean, 2), round(median, 2), round(p95, 2), round(maxi, 2), round(jitter, 2)])
 
-os.makedirs(os.path.dirname(OUT_FILE) or ".", exist_ok=True)
-with open(OUT_FILE, "w", newline="") as f:
-    writer = csv.writer(f)
-    writer.writerow(header)
+for (scenario, mode), filenames in FILES.items():
+    run_means = []
+    run_p95s = []
+    run_jitters = []
+    total_messages = 0
+    devices = set()
+
+    for filename in filenames:
+        path = os.path.join(BASE, filename)
+
+        with open(path, newline="") as f:
+            rows = list(csv.DictReader(f))
+
+        if not rows:
+            raise ValueError(f"Fichier vide : {filename}")
+
+        latencies = []
+        by_device = {}
+
+        for row in rows:
+            latency = float(row["latency_ms"])
+            latencies.append(latency)
+            devices.add(row["device"])
+            by_device.setdefault(row["device"], []).append(
+                (int(row["seq"]), latency)
+            )
+
+        if len(rows) not in (600, 2500, 6000):
+            raise ValueError(
+                f"Nombre de messages inattendu dans {filename}: {len(rows)}"
+            )
+
+        jitter_values = []
+        for messages in by_device.values():
+            messages.sort()
+            values = [lat for _, lat in messages]
+            jitter_values.extend(
+                abs(values[i] - values[i - 1])
+                for i in range(1, len(values))
+            )
+
+        run_means.append(statistics.mean(latencies))
+        run_p95s.append(percentile95(latencies))
+        if jitter_values:
+            run_jitters.append(statistics.mean(jitter_values))
+
+        total_messages += len(rows)
+
+    results.append({
+        "scenario": scenario,
+        "mode": mode,
+        "runs": len(filenames),
+        "devices": len(devices),
+        "messages": total_messages,
+        "mean_latency_ms": round(statistics.mean(run_means), 2),
+        "p95_latency_ms": round(statistics.mean(run_p95s), 2),
+        "jitter_ms": round(statistics.mean(run_jitters), 2),
+    })
+
+os.makedirs(os.path.dirname(OUTPUT), exist_ok=True)
+
+with open(OUTPUT, "w", newline="") as f:
+    writer = csv.DictWriter(f, fieldnames=results[0].keys())
+    writer.writeheader()
     writer.writerows(results)
 
-print(" | ".join(header))
-for r in results:
-    print(" | ".join(str(x) for x in r))
+print("KPI calculés :")
+for row in results:
+    print(row)
+
+print(f"\nRésultat enregistré : {OUTPUT}")

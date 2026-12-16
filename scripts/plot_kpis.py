@@ -1,40 +1,51 @@
 import csv
 import os
-
 import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+import numpy as np
 
-RECV_FILE = os.getenv("RECV_FILE", "results/received.csv")
-KPI_FILE = os.getenv("KPI_FILE", "results/kpis.csv")
-OUT_FILE = os.getenv("OUT_FILE", "results/kpis.png")
+INPUT = "results/traffic_manager_kpis.csv"
+OUTPUT = "results/traffic_manager_kpis.png"
 
-lat = {"iot": [], "agv": []}
-with open(RECV_FILE) as f:
-    for row in csv.DictReader(f):
-        kind = "agv" if row["device"].startswith("agv") else "iot"
-        lat[kind].append(float(row["latency_ms"]))
+with open(INPUT, newline="") as f:
+    data = list(csv.DictReader(f))
 
-loss = {}
-with open(KPI_FILE) as f:
-    for row in csv.DictReader(f):
-        loss[row["type"]] = float(row["loss_pct"])
+scenarios = ["T1", "T2", "T3"]
+modes = ["FIFO", "PRIORITY"]
+metrics = [
+    ("mean_latency_ms", "Latence moyenne (ms)"),
+    ("p95_latency_ms", "Latence P95 (ms)"),
+]
 
-labels = [k for k in lat if lat[k]]
-fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10, 4))
+fig, axes = plt.subplots(1, 2, figsize=(12, 5))
+x = np.arange(len(scenarios))
+width = 0.35
 
-ax1.boxplot([lat[k] for k in labels], tick_labels=labels)
-ax1.set_title("Latence par type d'appareil")
-ax1.set_ylabel("Latence (ms)")
+for ax, (metric, title) in zip(axes, metrics):
+    for i, mode in enumerate(modes):
+        values = []
+        for scenario in scenarios:
+            row = next(
+                r for r in data
+                if r["scenario"] == scenario and r["mode"] == mode
+            )
+            values.append(float(row[metric]))
 
-bars = ax2.bar(list(loss.keys()), list(loss.values()))
-ax2.bar_label(bars, fmt="%.1f %%")
-ax2.set_title("Taux de perte")
-ax2.set_ylabel("Perte (%)")
-ax2.set_ylim(0, max(5, max(loss.values()) + 1))
+        ax.bar(x + (i - 0.5) * width, values, width, label=mode)
 
+    ax.set_title(title)
+    ax.set_xticks(x)
+    ax.set_xticklabels(scenarios)
+    ax.set_xlabel("Scénario de charge")
+    ax.set_ylabel("Millisecondes")
+    ax.legend()
+    ax.grid(axis="y", alpha=0.3)
+
+fig.suptitle("Comparaison FIFO / Priority – Traffic Manager")
 plt.tight_layout()
-os.makedirs(os.path.dirname(OUT_FILE) or ".", exist_ok=True)
-plt.savefig(OUT_FILE, dpi=150)
-print("graphique créé :", OUT_FILE)
+
+os.makedirs(os.path.dirname(OUTPUT), exist_ok=True)
+plt.savefig(OUTPUT, dpi=150)
+print("Graphique créé :", OUTPUT)
