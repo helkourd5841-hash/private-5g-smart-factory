@@ -1,0 +1,19 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: upf-urllc
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/helkourd5841-hash/private-5g-smart-factory.git
+    targetRevision: main
+    path: towards5gs-helm/charts/free5gc/charts/free5gc-upf
+    helm:
+      releaseName: upf-urllc
+      skipTests: true
+      valueFiles:
+        - values-upf-urllc.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: free5gc
