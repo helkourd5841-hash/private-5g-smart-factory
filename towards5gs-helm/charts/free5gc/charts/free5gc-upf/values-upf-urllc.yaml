@@ -1,0 +1,54 @@
+global:
+  projectName: free5gc
+  userPlaneArchitecture: single
+  uesubnet: 10.1.0.0/16
+  n3network:
+    enabled: true
+    name: n3network
+    type: ipvlan
+    masterIf: enp0s8
+    subnetIP: 10.100.50.232
+    cidr: 29
+    gatewayIP: 10.100.50.238
+    excludeIP: 10.100.50.238
+  n4network:
+    enabled: true
+    name: n4network
+    type: ipvlan
+    masterIf: enp0s8
+    subnetIP: 10.100.50.240
+    cidr: 29
+    gatewayIP: 10.100.50.246
+    excludeIP: 10.100.50.246
+  n6network:
+    enabled: true
+    name: n6network
+    type: ipvlan
+    masterIf: enp0s8
+    subnetIP: 10.100.100.0
+    cidr: 24
+    gatewayIP: 10.100.100.1
+    excludeIP: 10.100.100.254
+  n9network:
+    enabled: false
+    name: n9network
+    type: ipvlan
+    masterIf: enp0s8
+    subnetIP: 10.100.50.224
+    cidr: 29
+    gatewayIP: 10.100.50.230
+    excludeIP: 10.100.50.230
+
+upf:
+  name: upf
+  n3if:
+    ipAddress: 10.100.50.234
+  n4if:
+    ipAddress: 10.100.50.242
+  n6if:
+    ipAddress: 10.100.100.13
+  configuration:
+    dnnList:
+      - dnn: urllc
+        cidr: 10.1.128.0/17
+        natifname: n6
