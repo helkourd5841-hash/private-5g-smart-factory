@@ -1,7 +1,9 @@
 
 import os
 import json
+import csv
 import time
+from pathlib import Path
 from threading import Thread, Event
 
 import paho.mqtt.client as mqtt
@@ -12,8 +14,32 @@ from sequence_tracker import SequenceTracker
 from queue_manager import QueueManager
 
 
+# MQTT configuration
 MQTT_HOST = os.getenv("MQTT_HOST", "localhost")
 MQTT_PORT = int(os.getenv("MQTT_PORT", "31883"))
+
+# Traffic Manager configuration
+PRIORITY = os.getenv("PRIORITY", "on").lower() in (
+    "on", "true", "1", "yes"
+)
+
+PROCESS_MS = float(os.getenv("PROCESS_MS", "0"))
+
+# CSV output
+CSV_FILE = os.getenv(
+    "CSV_FILE",
+    "results/traffic_manager_results.csv"
+)
+
+CSV_COLUMNS = [
+    "device",
+    "seq",
+    "ts",
+    "processing_time",
+    "slice",
+    "latency_ms",
+    "priority_mode"
+]
 
 TOPICS = [
     ("factory/iot/+/data", 1),
@@ -21,17 +47,46 @@ TOPICS = [
 ]
 
 sequence_tracker = SequenceTracker()
-queue_manager = QueueManager()
+queue_manager = QueueManager(priority_enabled=PRIORITY)
 stop_event = Event()
 
 
+def save_result(message, processing_time, latency_ms):
+    """Save one processed message into the CSV file."""
+
+    csv_path = Path(CSV_FILE)
+    csv_path.parent.mkdir(parents=True, exist_ok=True)
+
+    file_exists = csv_path.exists() and csv_path.stat().st_size > 0
+
+    with csv_path.open("a", newline="", encoding="utf-8") as file:
+        writer = csv.DictWriter(file, fieldnames=CSV_COLUMNS)
+
+        if not file_exists:
+            writer.writeheader()
+
+        payload = message["payload"]
+
+        writer.writerow({
+            "device": message["device"],
+            "seq": payload["seq"],
+            "ts": payload["ts"],
+            "processing_time": processing_time,
+            "slice": message["slice"],
+            "latency_ms": round(latency_ms, 3),
+            "priority_mode": "on" if PRIORITY else "off"
+        })
+
+
 def on_connect(client, userdata, flags, reason_code, properties):
+
     if reason_code == 0:
         print("Connected to Mosquitto successfully")
 
         for topic, qos in TOPICS:
             client.subscribe(topic, qos=qos)
             print(f"Subscribed to {topic} with QoS {qos}")
+
     else:
         print(f"Connection failed: {reason_code}")
 
@@ -61,7 +116,7 @@ def on_message(client, userdata, msg):
         else:
             device_id = payload["agv_id"]
 
-        # 4. Add message to its slice queue
+        # 4. Create message
         message = {
             "topic": msg.topic,
             "payload": payload,
@@ -71,6 +126,7 @@ def on_message(client, userdata, msg):
             "receive_time": time.time()
         }
 
+        # 5. Add to queue
         queue_manager.add_message(slice_id, message)
 
         print(
@@ -101,22 +157,45 @@ def process_messages():
 
         seq = payload["seq"]
 
+        # 1. Sequence tracking
         sequence_status, missing_count = (
             sequence_tracker.check_sequence(device_id, seq)
         )
 
-        processing_time = time.time()
-        latency_ms = (
-            processing_time - message["receive_time"]
-        ) * 1000
+        # 2. Simulated processing time
+        if PROCESS_MS > 0:
+            time.sleep(PROCESS_MS / 1000)
 
+        # 3. Processing completion timestamp
+        processing_time = time.time()
+
+        # 4. End-to-end latency from simulator timestamp
+        try:
+            latency_ms = (
+                processing_time - float(payload["ts"])
+            ) * 1000
+
+        except (TypeError, ValueError):
+            print(f"Invalid timestamp for device: {device_id}")
+            continue
+
+        # 5. Save result
+        try:
+            save_result(message, processing_time, latency_ms)
+
+        except OSError as error:
+            print(f"CSV error: {error}")
+
+        # 6. Display processing information
         print("\nMessage processed")
         print(f"Device: {device_id}")
         print(f"Slice: {slice_id}")
         print(f"Sequence: {seq}")
         print(f"QoS: {message['qos']}")
         print(f"Sequence status: {sequence_status}")
-        print(f"Queue processing delay: {latency_ms:.3f} ms")
+        print(f"Queue processing delay: "
+              f"{(processing_time - message['receive_time']) * 1000:.3f} ms")
+        print(f"End-to-end latency: {latency_ms:.3f} ms")
 
         if sequence_status == "MISSING_MESSAGES":
             print(f"Missing messages: {missing_count}")
@@ -141,6 +220,9 @@ def main():
     worker = Thread(target=process_messages, daemon=True)
     worker.start()
 
+    print(f"Priority mode: {'ON (AGV first)' if PRIORITY else 'OFF (FIFO)'}")
+    print(f"Simulated processing time: {PROCESS_MS} ms")
+    print(f"CSV output: {CSV_FILE}")
     print(f"Connecting to {MQTT_HOST}:{MQTT_PORT}...")
 
     try:

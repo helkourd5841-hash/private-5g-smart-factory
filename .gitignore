@@ -2,3 +2,12 @@
 sent_*.csv
 simulators/logs/
 results/
+
+# Python temporary files
+__pycache__/
+*.py[cod]
+*.log
+
+# Local experiment outputs
+results/
+simulators/logs/
