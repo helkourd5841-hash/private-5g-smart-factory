@@ -1,0 +1,25 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: traffic-manager
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: traffic-manager
+  template:
+    metadata:
+      labels:
+        app: traffic-manager
+    spec:
+      containers:
+        - name: traffic-manager
+          image: traffic-manager:0.1.0
+          imagePullPolicy: Never
+          env:
+            - name: MQTT_HOST
+              value: "mosquitto"
+            - name: MQTT_PORT
+              value: "1883"
+            - name: PRIORITY
+              value: "on"
