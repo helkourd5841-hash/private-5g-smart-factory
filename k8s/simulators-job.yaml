@@ -12,7 +12,7 @@ spec:
       restartPolicy: Never
       containers:
         - name: simulators
-          image: ghcr.io/helkourd5841-hash/smart-factory-sim:sha-86d4859
+          image: ghcr.io/helkourd5841-hash/smart-factory-sim:sha-bd318c7
           imagePullPolicy: IfNotPresent
           env:
             - name: MQTT_HOST
