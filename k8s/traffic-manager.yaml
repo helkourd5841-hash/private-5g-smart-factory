@@ -15,7 +15,7 @@ spec:
       containers:
         - name: traffic-manager
           image: traffic-manager:0.1.0
-          imagePullPolicy: Never
+          imagePullPolicy: IfNotPresent
           env:
             - name: MQTT_HOST
               value: "mosquitto"
