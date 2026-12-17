@@ -1,27 +1,31 @@
+
 import csv
 import os
 import statistics
 
 FILES = {
     ("T1", "FIFO"): [
-        "T1_FIFO_R1_final.csv", "T1_FIFO_R2.csv", "T1_FIFO_R3.csv"
+        "T1_FIFO_R1.csv",
+        "T1_FIFO_R2.csv",
+        "T1_FIFO_R3.csv"
     ],
     ("T1", "PRIORITY"): [
-        "T1_PRIORITY_R1.csv", "T1_PRIORITY_R2.csv", "T1_PRIORITY_R3.csv"
+        "T1_PRIORITY_R1.csv",
+        "T1_PRIORITY_R3.csv"
     ],
     ("T2", "FIFO"): [
-        "T2_FIFO_R1.csv", "T2_FIFO_R2.csv", "T2_FIFO_R3_final.csv"
+        "T2_FIFO_R1.csv",
+        "T2_FIFO_R2.csv",
+        "T2_FIFO_R3.csv"
     ],
     ("T2", "PRIORITY"): [
-        "T2_PRIORITY_R1_final.csv", "T2_PRIORITY_R2_final.csv",
-        "T2_PRIORITY_R3_final.csv"
+        "T2_PRIORITY_R1.csv"
     ],
     ("T3", "FIFO"): [
-        "T3_FIFO_R1.csv", "T3_FIFO_R2_retry.csv", "T3_FIFO_R3_retry.csv"
+        "T3_FIFO_R1.csv"
     ],
     ("T3", "PRIORITY"): [
-        "T3_PRIORITY_R1_retry.csv", "T3_PRIORITY_R2_retry.csv",
-        "T3_PRIORITY_R3_final.csv"
+        "T3_PRIORITY_R1.csv"
     ],
 }
 
@@ -61,6 +65,7 @@ for (scenario, mode), filenames in FILES.items():
             latency = float(row["latency_ms"])
             latencies.append(latency)
             devices.add(row["device"])
+
             by_device.setdefault(row["device"], []).append(
                 (int(row["seq"]), latency)
             )
@@ -71,9 +76,11 @@ for (scenario, mode), filenames in FILES.items():
             )
 
         jitter_values = []
+
         for messages in by_device.values():
             messages.sort()
             values = [lat for _, lat in messages]
+
             jitter_values.extend(
                 abs(values[i] - values[i - 1])
                 for i in range(1, len(values))
@@ -81,6 +88,7 @@ for (scenario, mode), filenames in FILES.items():
 
         run_means.append(statistics.mean(latencies))
         run_p95s.append(percentile95(latencies))
+
         if jitter_values:
             run_jitters.append(statistics.mean(jitter_values))
 
@@ -105,7 +113,9 @@ with open(OUTPUT, "w", newline="") as f:
     writer.writerows(results)
 
 print("KPI calculés :")
+
 for row in results:
     print(row)
 
 print(f"\nRésultat enregistré : {OUTPUT}")
+
