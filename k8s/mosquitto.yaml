@@ -20,6 +20,8 @@ spec:
       app: mosquitto
   template:
     metadata:
+      annotations:
+        k8s.v1.cni.cncf.io/networks: '[{"name":"n6-edge","interface":"n6","ips":["10.100.100.50/24"]}]'
       labels:
         app: mosquitto
     spec:
