@@ -1,0 +1,145 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: sim-agvs-params
+  namespace: free5gc
+  labels:
+    app.kubernetes.io/part-of: sim5g
+data:
+  UE_COUNT: "1"       # nombre d'UE = nombre d'AGV : IMSI 201, 202, ...
+  UE_TEMPO: "500"     # délai (ms) entre l'enregistrement de chaque UE
+  MQTT_HOST: "10.100.100.50"
+  MQTT_PORT: "1883"
+  MQTT_QOS: "0"
+  PUBLISH_INTERVAL_S: "1"
+  DEVICE_PREFIX: "agv"
+  TOPIC_TEMPLATE: "factory/agvs/{device_id}"
+  DURATION_S: "0"                  # 0 = illimité
+  AREA_WIDTH: "50"                 # zone de déplacement (m)
+  AREA_HEIGHT: "30"
+  SPEED_MIN: "0.3"                 # vitesse (m/s)
+  SPEED_MAX: "1.5"
+  BATTERY_START: "100"             # %
+  BATTERY_DRAIN_PER_MIN: "0.5"     # % par minute
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: sim-agvs-ue-config
+  namespace: free5gc
+  labels:
+    app.kubernetes.io/part-of: sim5g
+data:
+  ue-config.yaml: |
+    supi: "imsi-208930000000201"
+    mcc: '208'
+    mnc: '93'
+    key: "8baf473f2f8fd09487cccbd7097c6862"
+    op: "8e27b6af0e692e750f32667a3b14605d"
+    opType: "OPC"
+    amf: '8000'
+    imei: '356938035643201'
+    imeiSv: '4370816125816201'
+    uacAic:
+      mps: false
+      mcs: false
+    uacAcc:
+      normalClass: 0
+      class11: false
+      class12: false
+      class13: false
+      class14: false
+      class15: false
+    sessions:
+      - type: "IPv4"
+        apn: "urllc"
+        slice:
+          sst: 0x02
+          sd: 0x112233
+    configured-nssai:
+      - sst: 0x02
+        sd: 0x112233
+    default-nssai:
+      - sst: 0x02
+        sd: 0x112233
+    integrity:
+      IA1: true
+      IA2: true
+      IA3: true
+    ciphering:
+      EA1: true
+      EA2: true
+      EA3: true
+    integrityMaxRate:
+      uplink: 'full'
+      downlink: 'full'
+    gnbSearchList:
+      - gnb-service
+  wrapper.sh: |
+    #!/bin/bash
+    mkdir -p /dev/net
+    [ -e /dev/net/tun ] || mknod /dev/net/tun c 10 200
+    echo "nr-ue: UE_COUNT=${UE_COUNT:-1} UE_TEMPO=${UE_TEMPO:-0}"
+    exec ./nr-ue -c ../config/ue-config.yaml -n "${UE_COUNT:-1}" -t "${UE_TEMPO:-0}"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sim-agvs
+  namespace: free5gc
+  labels:
+    app: sim-agvs
+    app.kubernetes.io/part-of: sim5g
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate          # jamais 2 pods avec les mêmes IMSI en même temps
+  selector:
+    matchLabels:
+      app: sim-agvs
+  template:
+    metadata:
+      labels:
+        app: sim-agvs
+        app.kubernetes.io/part-of: sim5g
+    spec:
+      containers:
+      - name: ue
+        image: towards5gs/ueransim-ue:latest
+        imagePullPolicy: IfNotPresent
+        command: ["/ueransim/config/wrapper.sh"]
+        envFrom:
+        - configMapRef:
+            name: sim-agvs-params
+        securityContext:
+          capabilities:
+            add: ["NET_ADMIN"]
+        resources:
+          requests:
+            cpu: 100m
+            memory: 128Mi
+        volumeMounts:
+        - name: ue-volume
+          mountPath: /ueransim/config
+      - name: python
+        image: python:3.12-slim
+        imagePullPolicy: IfNotPresent
+        command: ["sh", "-c", "pip install --no-cache-dir paho-mqtt==2.1.0 && exec python -u /scripts/agv_sim.py"]
+        volumeMounts:
+        - name: script-volume
+          mountPath: /scripts
+        envFrom:
+        - configMapRef:
+            name: sim-agvs-params
+        resources:
+          requests:
+            cpu: 50m
+            memory: 64Mi
+      volumes:
+      - name: ue-volume
+        configMap:
+          name: sim-agvs-ue-config
+          defaultMode: 0755
+      - name: script-volume
+        configMap:
+          name: sim-agvs-script
