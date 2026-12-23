@@ -14,7 +14,7 @@ spec:
     spec:
       containers:
         - name: traffic-manager
-          image: ghcr.io/helkourd5841-hash/traffic-manager:sha-5b0a0ed
+          image: ghcr.io/helkourd5841-hash/traffic-manager:sha-dcdc208
           imagePullPolicy: IfNotPresent
           env:
             - name: MQTT_HOST
